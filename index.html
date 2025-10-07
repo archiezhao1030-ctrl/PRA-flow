@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Negotiation – PRA Share Prototype</title>
+  <style>
+    :root{
+      --bg:#f6f7fb; --card:#fff; --muted:#667085; --line:#e6e8ee;
+      --primary:#3b82f6; --accent:#111827; --ok:#16a34a; --danger:#b91c1c;
+      --shadow:0 8px 30px rgba(2,6,23,.08),0 2px 10px rgba(2,6,23,.05);
+      --radius:14px;
+    }
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);font:14px/1.45 ui-sans-serif,system-ui,Segoe UI,Roboto,Helvetica,Arial;color:#111}
+    a{color:#2563eb;text-decoration:none}
+    .small{font-size:12px} .muted{color:var(--muted)}
+
+    .topbar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:5}
+    .iconbtn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;cursor:pointer;transition:transform .08s ease,box-shadow .2s}
+    .iconbtn:hover{box-shadow:var(--shadow)} .iconbtn:active{transform:translateY(1px)}
+    .iconbtn.primary{background:var(--primary);color:#fff;border-color:transparent}
+
+    .grid{display:grid;gap:16px;padding:18px;grid-template-columns:1.15fr 1fr 1fr}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column}
+    .card-title{margin:0 0 10px 0;font-size:18px;font-weight:700}
+
+    .status .line{display:flex;align-items:center;gap:8px;margin:6px 0}
+    .dot{width:10px;height:10px;border-radius:50%;background:var(--line)}
+    .dot.success{background:var(--ok)}
+    .congrats{font-size:24px;margin:12px 0 6px}
+
+    .actions-col{margin-top:10px;display:flex;flex-direction:column;gap:10px}
+    .btn{background:var(--primary);color:#fff;border:none;border-radius:12px;padding:11px 14px;cursor:pointer;
+        transition:transform .08s ease, box-shadow .2s, opacity .2s}
+    .btn:hover{box-shadow:var(--shadow)}
+    .btn:active{transform:translateY(1px)}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .btn.ghost{background:#fff;color:#111;border:1px solid var(--line)}
+    .btn.accent{background:var(--accent)}
+    .btn.full{width:100%}
+    .helper{margin:-4px 2px 6px}
+
+    .caution{background:#fff7ed;border:1px solid #fed7aa;padding:10px;border-radius:12px}
+    .chat .bubble{background:#eef2ff;border:1px solid #e0e7ff;border-radius:12px;padding:10px;margin:8px 0;display:inline-block}
+    .chat .ago{color:var(--muted);font-size:12px;margin-left:6px}
+    .composer{margin-top:auto;display:flex;gap:8px}
+    .composer input{flex:1;border:1px solid var(--line);border-radius:12px;padding:11px}
+
+    .terms{list-style:none;padding:0;margin:0 0 12px 0}
+    .terms li{display:flex;justify-content:space-between;gap:12px;padding:11px 12px;border-bottom:1px solid var(--line)}
+    .pill{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:#fff}
+    .pill.danger{border-color:#fecaca;color:var(--danger);background:#fffafa}
+
+    dialog::backdrop{background:rgba(0,0,0,.35)}
+    .modal{min-width:380px}
+    .modal h3{margin:0 0 8px}
+    .row{display:flex;gap:10px;align-items:center;margin:10px 0;flex-direction:column;align-items:stretch}
+    .checkbox{flex-direction:row;align-items:center}
+    textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;resize:vertical}
+    .modal-actions{display:flex;justify-content:flex-end;gap:8px}
+
+    /* segmented control */
+    .segmented{display:flex;gap:8px;margin:6px 0 10px}
+    .seg{flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;cursor:pointer;
+        transition:box-shadow .2s, transform .06s}
+    .seg:hover{box-shadow:var(--shadow)}
+    .seg:active{transform:translateY(1px)}
+    .seg.active{background:var(--primary);color:#fff;border-color:transparent}
+
+    /* chips */
+    .dest{margin:2px 0 8px}
+    .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+    .chip{padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;cursor:pointer;
+          transition:box-shadow .2s, transform .06s}
+    .chip:hover{box-shadow:var(--shadow)}
+    .chip:active{transform:translateY(1px)}
+    .chip.on{background:#111827;color:#fff;border-color:transparent}
+
+    .progress{height:6px;background:#eef2ff;border-radius:999px;overflow:hidden;margin:6px 0 10px;display:none}
+    .progress > div{height:100%;width:0;background:var(--primary);animation:load 1.2s ease-in-out forwards}
+    @keyframes load{to{width:100%}}
+
+    .toast{position:fixed;right:18px;bottom:18px;background:#111;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:var(--shadow);transform:translateY(12px);opacity:0;transition:.25s}
+    .toast.show{transform:translateY(0);opacity:1}
+
+    @media (max-width:1100px){ .grid{grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="crumbs">
+      <button class="iconbtn" aria-label="Back">←</button>
+      <span class="muted">Negotiation to enquiry:</span>
+      <strong>&nbsp;PT Ceria&nbsp;</strong><span class="muted">wants to sell</span>
+    </div>
+    <div class="top-actions">
+      <button class="btn ghost">☆ Rate transaction</button>
+      <button class="btn">Compare</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- STATUS -->
+    <section class="card">
+      <h2 class="card-title">Status</h2>
+      <div class="status">
+        <div class="line">
+          <span class="dot success"></span>
+          <span><strong>Confirmed (Deal concluded)</strong> by PT Ceria</span>
+        </div>
+        <div class="line"><span class="dot"></span><span>2025-07-25 10:41:54</span></div>
+        <div class="congrats">🎉 Congratulations</div>
+        <p class="muted small">
+          Confirmed by <strong>Chenyu Zhao</strong>, PT Ceria at <strong>2025-07-25 10:41:54</strong>
+        </p>
+      </div>
+
+      <div class="actions-col">
+        <button class="btn ghost full">⌁ Set Seller Reference Number</button>
+        <button id="downloadErpBtn" class="btn full">⇩ Download for ERP</button>
+
+        <!-- NEW BUTTON -->
+        <button id="sharePraBtn" class="btn accent full" aria-haspopup="dialog">
+          ↗ Share the realized prices to PRA
+        </button>
+        <p class="helper small">Shares final deal prices (material, qty, incoterms, currency) to PRA.</p>
+      </div>
+    </section>
+
+    <!-- COMMUNICATION -->
+    <section class="card">
+      <h2 class="card-title">Communication</h2>
+      <div class="muted small">
+        <strong>John Trade</strong> · <a href="#" class="link">Battery Materials Buyer Demo</a>
+      </div>
+      <p class="caution"><strong>Caution:</strong> Content of the chat is not legally binding.</p>
+      <div class="chat">
+        <div class="bubble">hello <span class="ago">· 2 months ago</span></div>
+      </div>
+      <div class="composer">
+        <input type="text" placeholder="Write a message…" />
+        <button class="iconbtn primary">➤</button>
+      </div>
+    </section>
+
+    <!-- CHANGED TERMS -->
+    <section class="card">
+      <h2 class="card-title">Changed Terms</h2>
+      <ul class="terms">
+        <li><span>Documents</span> <span class="pill danger">changed</span></li>
+        <li><span>Delivery period</span> <span class="pill danger">changed</span></li>
+        <li><span>Price</span> <span class="pill danger">changed</span></li>
+        <li><span>Incoterms Place</span> <span class="pill danger">changed</span></li>
+        <li><span>Terms &amp; Conditions</span> <span class="pill danger">changed</span></li>
+      </ul>
+      <button class="btn ghost full">Show change details</button>
+    </section>
+  </main>
+
+  <!-- MODAL -->
+  <dialog id="shareModal" aria-labelledby="shareTitle">
+    <form method="dialog" class="modal">
+      <h3 id="shareTitle">Share realized prices to PRA</h3>
+      <p class="muted">This will send the final price data for Negotiation #10180 to PRA.</p>
+
+      <!-- scope (initially not selected) -->
+      <label class="small muted">What to share?</label>
+      <div id="scopeGroup" class="segmented" role="group" aria-label="What to share">
+        <button type="button" class="seg" data-scope="highest">Only share the highest price</button>
+        <button type="button" class="seg" data-scope="all">Share all prices received</button>
+      </div>
+
+      <!-- destinations (hidden until scope selected) -->
+      <div id="destinations" class="dest" style="display:none">
+        <label class="small muted">Send to (pick one or more)</label>
+        <div id="destChips" class="chips" role="group" aria-label="Destinations">
+          <button type="button" class="chip" data-dest="Fastmarkets">Fastmarkets</button>
+          <button type="button" class="chip" data-dest="Benchmark">Benchmark</button>
+          <button type="button" class="chip" data-dest="S&P">S&amp;P</button>
+          <button type="button" class="chip" data-dest="SMM">SMM</button>
+        </div>
+      </div>
+
+      <label class="row checkbox">
+        <input type="checkbox" id="includeAttachments" />
+        <span>Include supporting documents</span>
+      </label>
+
+      <label class="row">
+        <span class="small muted">Note to PRA (optional)</span>
+        <textarea id="praNote" rows="3" placeholder="Add a short note…"></textarea>
+      </label>
+
+      <div id="progress" class="progress"><div></div></div>
+
+      <div class="modal-actions">
+        <button class="btn ghost" value="cancel">Cancel</button>
+        <button id="confirmShareBtn" class="btn" value="default" disabled>Share now</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite" class="toast">Saved.</div>
+
+  <script>
+    // All logic wrapped to ensure it runs when DOM is ready.
+    (function () {
+      const $ = (sel) => document.querySelector(sel);
+
+      const shareBtn = $('#sharePraBtn');
+      const modal = $('#shareModal');
+      const confirmBtn = $('#confirmShareBtn');
+      const includeAttachments = $('#includeAttachments');
+      const praNote = $('#praNote');
+      const toast = $('#toast');
+      const progress = $('#progress');
+      const scopeGroup = $('#scopeGroup');
+      const destinationsWrap = $('#destinations');
+      const destChips = $('#destChips');
+
+      if (!shareBtn || !modal || !confirmBtn) {
+        console.error('Critical DOM nodes missing; check IDs in HTML.');
+        return;
+      }
+
+      let shareScope = null;        // 'highest' | 'all'
+      let destinations = [];        // ['Fastmarkets', 'S&P', ...]
+
+      // open modal
+      shareBtn.addEventListener('click', () => {
+        modal.showModal();
+      });
+
+      // scope: single select, reveals destinations
+      scopeGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg');
+        if (!btn) return;
+        scopeGroup.querySelectorAll('.seg').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        shareScope = btn.dataset.scope;
+        destinationsWrap.style.display = 'block';
+        validate();
+      });
+
+      // destinations: multi-select
+      destChips.addEventListener('click', (e) => {
+        const chip = e.target.closest('.chip');
+        if (!chip) return;
+        const val = chip.dataset.dest;
+        chip.classList.toggle('on');
+        if (chip.classList.contains('on')) {
+          if (!destinations.includes(val)) destinations.push(val);
+        } else {
+          destinations = destinations.filter(d => d !== val);
+        }
+        validate();
+      });
+
+      // enable/disable Share button
+      function validate() {
+        const ok = !!shareScope && destinations.length > 0;
+        confirmBtn.disabled = !ok;
+      }
+
+      // confirm share
+      confirmBtn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        if (confirmBtn.disabled) return;
+
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Sharing…';
+        progress.style.display = 'block';
+
+        const payload = {
+          negotiationNumber: 10180,
+          erpMaterialId: 123456,
+          currency: 'USD',
+          incoterms: 'FOB',
+          shareScope,           // 'highest' or 'all'
+          destinations,         // ['Fastmarkets', ...]
+          realizedPrices: [
+            { material: 'Battery Grade Ni', qty: 50, unit: 't', price: 18250 },
+          ],
+          includeAttachments: !!includeAttachments?.checked,
+          note: praNote?.value?.trim() || null,
+          sentAt: new Date().toISOString()
+        };
+
+        // simulate network
+        await new Promise(r => setTimeout(r, 900));
+        console.log('POST /pra/share', payload);
+
+        modal.close();
+        progress.style.display = 'none';
+        confirmBtn.textContent = 'Share now';
+
+        // reset for next open
+        scopeGroup.querySelectorAll('.seg').forEach(b => b.classList.remove('active'));
+        destinationsWrap.style.display = 'none';
+        destChips.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+        destinations = [];
+        shareScope = null;
+        validate();
+        showToast('Shared realized prices to PRA (prototype).');
+      });
+
+      function showToast(text) {
+        toast.textContent = text;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2600);
+      }
+    })();
+  </script>
+</body>
+</html>
